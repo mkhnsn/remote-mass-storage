@@ -1,0 +1,14 @@
+# Python / tooling
+__pycache__/
+*.pyc
+.venv/
+.env
+
+# Editor noise
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Ansible
+*.retry

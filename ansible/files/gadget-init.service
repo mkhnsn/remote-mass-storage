@@ -1,0 +1,12 @@
+[Unit]
+Description=Initialize USB mass storage gadget
+After=network.target sys-kernel-config.mount
+Requires=sys-kernel-config.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/usb-gadget-setup.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

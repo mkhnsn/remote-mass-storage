@@ -1,0 +1,76 @@
+---
+- name: Provision remote-mass-storage Pi
+  hosts: masso_sync
+  become: true
+
+  vars:
+    usb_image_path: /usbdrive.img
+    usb_image_size_mb: 4096
+    usb_label: CNCFILES
+    cnc_sync_dir: /home/pi/cnc_sync
+    gadget_name: pi
+
+  tasks:
+    - name: Ensure required packages are installed
+      apt:
+        name:
+          - rsync
+        state: present
+        update_cache: no
+
+    - name: Ensure cnc_sync directory exists
+      file:
+        path: "{{ cnc_sync_dir }}"
+        state: directory
+        owner: pi
+        group: pi
+        mode: "0755"
+
+    - name: Create USB image file if it does not exist
+      command: >
+        dd if=/dev/zero of={{ usb_image_path }} bs=1M count={{ usb_image_size_mb }}
+      args:
+        creates: "{{ usb_image_path }}"
+
+    - name: Format USB image as FAT32 if not already
+      command: >
+        mkfs.vfat -F 32 -n {{ usb_label }} {{ usb_image_path }}
+      args:
+        creates: "{{ usb_image_path }}.formatted"
+      register: mkfs_result
+      changed_when: mkfs_result.rc == 0
+      failed_when: mkfs_result.rc not in [0,1]
+
+    - name: Mark image as formatted
+      file:
+        path: "{{ usb_image_path }}.formatted"
+        state: touch
+      when: mkfs_result is defined and mkfs_result.rc == 0
+
+    - name: Deploy usb-gadget-setup.sh
+      copy:
+        src: ../files/usb-gadget-setup.sh
+        dest: /usr/local/bin/usb-gadget-setup.sh
+        mode: "0755"
+
+    - name: Deploy update_usb_image.sh
+      copy:
+        src: ../files/update_usb_image.sh
+        dest: /usr/local/bin/update_usb_image.sh
+        mode: "0755"
+
+    - name: Deploy gadget-init systemd unit
+      copy:
+        src: ../files/gadget-init.service
+        dest: /etc/systemd/system/gadget-init.service
+        mode: "0644"
+
+    - name: Reload systemd daemon
+      systemd:
+        daemon_reload: yes
+
+    - name: Enable and start gadget-init service
+      systemd:
+        name: gadget-init
+        enabled: yes
+        state: started
