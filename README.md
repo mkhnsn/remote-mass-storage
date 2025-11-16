@@ -13,18 +13,18 @@ remote triggers.
 ## Features
 
 - Pi Zero 2 W appears as a USB drive (FAT32) to any host (CNC controller, PC, etc.)
-- Contents come from a folder on the Pi: `~/cnc_sync`
+- Contents come from a folder on the Pi: `~/file_sync`
 - Update script:
   - Temporarily “unplugs” the virtual USB from the host (unbinds the gadget)
   - Mounts `/usbdrive.img` locally on the Pi
-  - Syncs files from `~/cnc_sync` into the image
+  - Syncs files from `~/file_sync` into the image
   - Unmounts the image
   - “Replugs” the drive to the host (re-binds the gadget), so the host sees updated contents
 - Fully managed and reproducible via **Ansible** for initial provisioning
 - No hand-editing on the Pi after the initial USB-gadget enable step
 
-> **Note:** The host filesystem is FAT32. The design assumes the CNC/host *behaves*
-> as read-only (only reads G-code / files, does not write back). Writes from the
+> **Note:** The host filesystem is FAT32. The design assumes the host _behaves_
+> as read-only (only reads files, does not write back). Writes from the
 > host are not relied on or tested in this prototype.
 
 ---
@@ -127,7 +127,7 @@ The playbook will:
 
 - Install required packages (e.g. `rsync`)
 - Create `/usbdrive.img` if missing (FAT32, ~4 GB by default)
-- Create `~/cnc_sync`
+- Create `~/file_sync`
 - Install:
   - `/usr/local/bin/usb-gadget-setup.sh`
   - `/usr/local/bin/update_usb_image.sh`
@@ -153,7 +153,7 @@ Once the Pi boots:
 
 1. The gadget service (`gadget-init.service`) runs and binds the USB gadget.
 2. The host should detect a USB mass storage device with a FAT32 filesystem.
-3. The volume name will be whatever the FAT label is set to (you can rename it in Finder / Windows / etc., e.g. `cnc-files`).
+3. The volume name will be whatever the FAT label is set to (you can rename it in Finder / Windows / etc., e.g. `sync-files`).
 
 On the host, this looks like a normal thumb drive; on the Pi, it is backed by `/usbdrive.img`.
 
@@ -164,12 +164,12 @@ On the host, this looks like a normal thumb drive; on the Pi, it is backed by `/
 Source folder on the Pi:
 
 ```text
-/home/pi/cnc_sync
+/home/pi/file_sync
 ```
 
 Typical workflow:
 
-1. Copy or sync your G-code / CNC files into `~/cnc_sync`.
+1. Copy or sync your files into `~/file_sync`.
 2. Trigger an update:
 
    ```bash
@@ -180,15 +180,15 @@ The update script will:
 
 1. Read the current gadget binding from `/sys/kernel/config/usb_gadget/pi/UDC`
 2. If bound, **unbind** the gadget (host sees USB device disappear)
-3. Loop-mount `/usbdrive.img` at `/mnt/cncimage`
-4. `rsync` from `~/cnc_sync/` → `/mnt/cncimage/` with:
-   - recursive copy  
-   - timestamps preserved  
+3. Loop-mount `/usbdrive.img` at `/mnt/file_sync_image`
+4. `rsync` from `~/file_sync/` → `/mnt/file_sync_image/` with:
+   - recursive copy
+   - timestamps preserved
    - **no** attempt to change ownership / permissions (FAT32 doesn’t support them)
-5. Unmount `/mnt/cncimage`
+5. Unmount `/mnt/file_sync_image`
 6. Re-bind the gadget to the original UDC (host sees USB device re-appear with updated files)
 
-From the CNC’s perspective, this is equivalent to unplugging the stick, rewriting files on a PC, and plugging it back in.
+From the host’s perspective, this is equivalent to unplugging the stick, rewriting files on a PC, and plugging it back in.
 
 ---
 
@@ -199,7 +199,7 @@ From the CNC’s perspective, this is equivalent to unplugging the stick, rewrit
 set -euo pipefail
 
 PI_HOST="pi@masso-sync.local"
-REMOTE_DIR="/home/pi/cnc_sync"
+REMOTE_DIR="/home/pi/file_sync"
 
 if [ $# -lt 1 ]; then
   echo "Usage: $0 <file-to-send>"
@@ -224,12 +224,12 @@ echo "✓ Done. Updated USB image now visible to host."
 _Not implemented yet in this prototype:_
 
 - A/B dual-image double-buffering
-- Automatic refresh only when the CNC is idle
+- Automatic refresh only when the host is idle
 - Syncthing / Dropbox / S3-style auto-sync
 - Web UI (local dashboard)
 - “Force refresh” HTTP endpoint
 - Pi self-updating via `ansible-pull`
-- Smarter safety interlocks (e.g., only refresh when CNC is not running a program)
+- Smarter safety interlocks (e.g., only refresh when host is not accessing the fs)
 
 ---
 

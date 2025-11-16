@@ -2,8 +2,8 @@
 set -euo pipefail
 
 IMG=/usbdrive.img
-MNT=/mnt/cncimage
-SRC=/home/pi/cnc_sync
+MNT=/mnt/file_sync_image
+SRC=/home/pi/file_sync
 GADGET=/sys/kernel/config/usb_gadget/pi
 UDC_FILE="$GADGET/UDC"
 

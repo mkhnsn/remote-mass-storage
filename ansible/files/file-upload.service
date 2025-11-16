@@ -1,0 +1,14 @@
+[Unit]
+Description=Remote USB File Upload Web Server
+After=network-online.target gadget-init.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/file-upload-server.py
+Restart=on-failure
+User=root
+Group=root
+WorkingDirectory=/root
+
+[Install]
+WantedBy=multi-user.target

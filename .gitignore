@@ -12,3 +12,6 @@ __pycache__/
 
 # Ansible
 *.retry
+
+# Sample files
+*.nc

@@ -50,7 +50,7 @@ echo 0x0200 > bcdUSB
 mkdir -p strings/0x409
 echo "RMS-0001"             > strings/0x409/serialnumber
 echo "remote-mass-storage"  > strings/0x409/manufacturer
-echo "CNC Sync Drive"       > strings/0x409/product
+echo "File Sync Drive"       > strings/0x409/product
 
 mkdir -p configs/c.1
 mkdir -p functions/mass_storage.usb0

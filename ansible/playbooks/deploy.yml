@@ -2,75 +2,101 @@
 - name: Provision remote-mass-storage Pi
   hosts: masso_sync
   become: true
-
   vars:
     usb_image_path: /usbdrive.img
-    usb_image_size_mb: 4096
-    usb_label: CNCFILES
-    cnc_sync_dir: /home/pi/cnc_sync
-    gadget_name: pi
+    usb_image_size: 8G
+    file_sync_dir: /home/pi/file_sync
+    file_sync_mount_dir: /mnt/file_sync_image
 
   tasks:
     - name: Ensure required packages are installed
       apt:
         name:
+          - python3
           - rsync
+          - dosfstools
         state: present
-        update_cache: no
+        update_cache: yes
 
-    - name: Ensure cnc_sync directory exists
+    - name: Ensure file_sync directory exists
       file:
-        path: "{{ cnc_sync_dir }}"
+        path: "{{ file_sync_dir }}"
         state: directory
         owner: pi
         group: pi
         mode: "0755"
 
-    - name: Create USB image file if it does not exist
-      command: >
-        dd if=/dev/zero of={{ usb_image_path }} bs=1M count={{ usb_image_size_mb }}
+    - name: Ensure file_sync mount directory exists
+      file:
+        path: "{{ file_sync_mount_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create USB backing image if missing
+      command: "dd if=/dev/zero of={{ usb_image_path }} bs=1M count=0 seek={{ usb_image_size | regex_replace('G$', '') | int * 1024 }}"
       args:
         creates: "{{ usb_image_path }}"
 
-    - name: Format USB image as FAT32 if not already
-      command: >
-        mkfs.vfat -F 32 -n {{ usb_label }} {{ usb_image_path }}
+    - name: Ensure USB image is FAT32 formatted
+      command: "mkfs.vfat -n file-sync {{ usb_image_path }}"
       args:
         creates: "{{ usb_image_path }}.formatted"
-      register: mkfs_result
-      changed_when: mkfs_result.rc == 0
-      failed_when: mkfs_result.rc not in [0,1]
 
-    - name: Mark image as formatted
+    - name: Mark USB image as formatted
       file:
         path: "{{ usb_image_path }}.formatted"
         state: touch
-      when: mkfs_result is defined and mkfs_result.rc == 0
 
-    - name: Deploy usb-gadget-setup.sh
+    - name: Install usb-gadget-setup.sh
       copy:
-        src: ../files/usb-gadget-setup.sh
+        src: "../files/usb-gadget-setup.sh"
         dest: /usr/local/bin/usb-gadget-setup.sh
         mode: "0755"
 
-    - name: Deploy update_usb_image.sh
+    - name: Install update_usb_image.sh
       copy:
-        src: ../files/update_usb_image.sh
+        src: "../files/update_usb_image.sh"
         dest: /usr/local/bin/update_usb_image.sh
         mode: "0755"
 
-    - name: Deploy gadget-init systemd unit
+    - name: Install gadget-init systemd service
       copy:
-        src: ../files/gadget-init.service
+        src: "../files/gadget-init.service"
         dest: /etc/systemd/system/gadget-init.service
         mode: "0644"
 
-    - name: Reload systemd daemon
+    - name: Reload systemd daemon for gadget-init
       systemd:
         daemon_reload: yes
 
     - name: Enable and start gadget-init service
       systemd:
-        name: gadget-init
+        name: gadget-init.service
+        enabled: yes
+        state: started
+
+        # --- Web upload server bits ---
+
+    - name: Install file upload webserver script
+      copy:
+        src: "../files/file-upload-server.py"
+        dest: /usr/local/bin/file-upload-server.py
+        mode: "0755"
+
+    - name: Install file upload systemd service
+      copy:
+        src: "../files/file-upload.service"
+        dest: /etc/systemd/system/file-upload.service
+        mode: "0644"
+
+    - name: Reload systemd daemon for file upload service
+      systemd:
+        daemon_reload: yes
+
+    - name: Enable and start file-upload service
+      systemd:
+        name: file-upload.service
         enabled: yes
         state: started
